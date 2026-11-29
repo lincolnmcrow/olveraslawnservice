@@ -2291,8 +2291,23 @@
                         <input type="text" id="name" name="name" placeholder="John Doe" required>
                     </div>
                     <div class="form-group">
-                        <label for="phone">Phone Number</label>
-                        <input type="tel" id="phone" name="phone" placeholder="(817) 000-0000" required>
+                        <label for="contactMethod">How should we reach you?</label>
+                        <select id="contactMethod" name="contact-method">
+                            <option value="Phone">Phone</option>
+                            <option value="Email">Email</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="phone">Your phone number</label>
+                        <input type="tel" id="phone" name="phone" autocomplete="tel" placeholder="(817) 555-0123"
+                               pattern="(?=(?:[^0-9]*[0-9]){10,15}[^0-9]*$)\+?[0-9\s\(\)\.\-]+" aria-describedby="phoneHint" required>
+                        <small id="phoneHint">Include your area code, for example (817) 555-0123.</small>
+                    </div>
+                    <div class="form-group" hidden>
+                        <label for="email">Your email address</label>
+                        <input type="email" id="email" name="email" autocomplete="email" placeholder="alex@example.com"
+                               pattern=".+@[^@]+\.[^@.]+" aria-describedby="emailHint" disabled>
+                        <small id="emailHint">Enter the full address where we can send your quote.</small>
                     </div>
                     <div class="form-group">
                         <label for="address">Address</label>
@@ -2438,6 +2453,26 @@
             const progressSpans = Array.from(document.getElementById("wizardProgress").children);
             let current = 1;
 
+            const method = form.elements["contact-method"];
+            const phone = form.elements.phone;
+            const email = form.elements.email;
+
+            function updateContactFields() {
+                for (const field of [phone, email]) {
+                    const active = field === (method.value === "Email" ? email : phone);
+                    field.disabled = !active;
+                    field.required = active;
+                    field.closest(".form-group").hidden = !active;
+                }
+            }
+
+            method.addEventListener("change", updateContactFields);
+            window.addEventListener("pageshow", updateContactFields);
+            updateContactFields();
+            form.addEventListener("invalid", event => {
+                if ((event.target === email || event.target === phone) && current !== 4) showStep(4);
+            }, true);
+
             function showStep(n) {
                 current = n;
                 steps.forEach(step => {
@@ -2457,7 +2492,7 @@
                 const lawnSize = form.querySelector("#lawnSize");
                 const frequency = form.querySelector("#frequency");
                 const name = form.querySelector("#name").value;
-                const phone = form.querySelector("#phone").value;
+                const contact = method.value === "Email" ? email : phone;
                 const address = form.querySelector("#address").value;
                 const prefDate = form.querySelector("#prefDate").value;
                 const photoCount = form.querySelector("#photos").files.length;
@@ -2470,14 +2505,18 @@
                     ["Frequency", frequency.options[frequency.selectedIndex].text],
                     ["Photos", photoCount ? `${photoCount} attached` : "None"],
                     ["Name", name || "—"],
-                    ["Phone", phone || "—"],
+                    [method.value, contact.value],
                     ["Address", address || "—"],
                     ["Preferred Date", prefDate || "—"]
                 ];
 
-                document.getElementById("reviewSummary").innerHTML = rows
-                    .map(([label, value]) => `<strong>${label}:</strong> ${value}`)
-                    .join("<br>");
+                const summary = document.getElementById("reviewSummary");
+                summary.replaceChildren();
+                for (const [label, value] of rows) {
+                    const heading = document.createElement("strong");
+                    heading.textContent = label + ": ";
+                    summary.append(heading, value, document.createElement("br"));
+                }
             }
 
             form.addEventListener("click", (e) => {
